@@ -83,7 +83,7 @@ Testing: Tests, Tester, Expect, Expectation
 
 Script Modules use ordinary authored names in `require("name")` calls. Internal serialization identifiers are not Luau module names.
 
-## 1.3.0 availability and static limits
+## 1.3.1 availability and static limits
 
 - Use `Artboard:drawingPasses()` to enumerate ascending passes and
   `Artboard:drawPass(renderer, pass)` to draw one. The runtime checks −16 through 15.

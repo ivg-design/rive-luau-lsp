@@ -231,7 +231,7 @@ A modified build of [luau-lsp](https://github.com/JohnnyMorganz/luau-lsp) by Joh
 
 ### Type Definitions (`extension/definitions/rive-globals.d.luau`)
 
-The **1.3.0** declarations target Rive Web **2.61.0**, checked on **2026-12-26**.
+The **1.3.1** declarations target Rive Web **2.61.0**, checked on **2026-12-26**.
 Web source `69a11004b92922795d0a6b77473a451799b42e74` embeds the untagged
 C++ revision `68fb9d79c2644da77e2742a48f54b334f23ac641` (file format 7.6).
 The runtime uses `rive_0_734_break`. The language server uses engine 1.69.0
@@ -307,7 +307,7 @@ GPU slice rendering, other builds, export and Editor rollout remain unverified.
 
 #### EditorContext rollout errata
 
-As of 2026-12-26, Rive's public [EditorContext documentation](https://rive.app/docs/scripting/api-reference/file-format/editor-context) lists `shader(name)`, `canvas(...)`, `gpuCanvas(...)`, `features()`, and `decodeImage(data)`. Rive Luau LSP 1.3.0 intentionally does not declare those five methods for file-format views because target-Editor or shipped-source verification has not yet established them as callable there. Their presence on runtime `Context` is separate evidence and does not establish Editor availability. Until that verification exists, use only the `EditorContext` members present in `extension/definitions/rive-globals.d.luau`.
+As of 2026-12-26, Rive's public [EditorContext documentation](https://rive.app/docs/scripting/api-reference/file-format/editor-context) lists `shader(name)`, `canvas(...)`, `gpuCanvas(...)`, `features()`, and `decodeImage(data)`. Rive Luau LSP 1.3.1 intentionally does not declare those five methods for file-format views because target-Editor or shipped-source verification has not yet established them as callable there. Their presence on runtime `Context` is separate evidence and does not establish Editor availability. Until that verification exists, use only the `EditorContext` members present in `extension/definitions/rive-globals.d.luau`.
 
 ### Standard Library Documentation (`extension/definitions/luau-api-docs.json`)
 

@@ -2,6 +2,13 @@
 
 All notable changes to the Rive Luau LSP extension will be documented in this file.
 
+## [1.3.1] - 2026-12-26
+
+### Fixed
+
+- Recompress the extension icon without changing its dimensions or pixels. The Marketplace rejected the 1.3.0 upload because the icon exceeded 1024 KB.
+- Check the icon size before packaging or publishing. This patch includes the Rive Web 2.61.0 declarations and analyzer changes listed under 1.3.0.
+
 ## [1.3.0] - 2026-12-26
 
 ### Added
