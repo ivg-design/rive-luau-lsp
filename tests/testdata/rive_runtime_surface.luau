@@ -92,10 +92,8 @@ function performAction(self: RuntimeProbe, context: ListenerContext)
     elseif context:isReportedEvent() then
         local reported = context:asReportedEvent()
         if reported then
-            -- Current Editor ReportedEvent is an opaque, empty payload.
-            -- The older ReportedEventInvocation.delaySeconds declaration is a
-            -- separate legacy type and is not returned by this accessor.
-            print(reported)
+            -- Current Web 2.61.0 source and Editor reference agree on the payload.
+            print(reported.delaySeconds)
         end
     elseif context:isNone() then
         local none = context:asNone()

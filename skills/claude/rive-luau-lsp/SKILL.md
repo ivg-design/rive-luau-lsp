@@ -1,12 +1,12 @@
 ---
 name: rive-luau-lsp
-description: Rive Luau type checker and language server. Use when writing, editing, debugging, or validating Rive Luau scripts. Targets Rive Web 2.42.1 and runtime-v0.1.384, with separately tiered Editor and source-backed surfaces.
+description: Rive Luau type checker and language server. Use when writing, editing, debugging, or validating Rive Luau scripts. Targets Rive Web 2.61.0 and its untagged C++ runtime 68fb9d79c264, with separately tiered Editor and source-backed surfaces.
 allowed-tools: Bash, Read, Grep, Glob, Write, Edit
 ---
 
 # Rive Luau LSP
 
-Use the canonical Rive Luau language server and type checker for diagnostics. Its released callable target is Rive Web 2.42.1 / runtime-v0.1.384. Later canary signatures are not part of that target.
+Use the canonical Rive Luau language server and type checker for diagnostics. Its released callable target is Rive Web 2.61.0 / untagged C++ `68fb9d79c2644da77e2742a48f54b334f23ac641`. Later canary signatures are not part of that target.
 
 Use a prebuilt CLI release archive by default. A fresh repository checkout has no native binary: initialize the `luau` submodule, apply `patches/luau-rive-mods.patch`, and build `Luau.LanguageServer.CLI` before using the repository wrapper.
 
@@ -61,7 +61,7 @@ In a release archive, read `rive-globals.d.luau`. In a source checkout, read `ex
 
 Use these evidence tiers when making API claims:
 
-- **Released runtime:** callable wrappers verified against Web 2.42.1 / runtime-v0.1.384. That runtime embeds the `rive_0_734` Luau fork. The LSP's Luau 0.736 parser and type checker do not upgrade the target runtime. `Layout.resize` receives `(size, displayScale)`; existing two-parameter Luau callbacks ignore the extra argument and remain runtime-compatible.
+- **Released runtime:** callable wrappers verified against Web 2.61.0 / untagged C++ `68fb9d79c2644da77e2742a48f54b334f23ac641`. That runtime embeds the `rive_0_734_break` Luau fork. The LSP's Luau 0.736 parser and type checker do not upgrade the target runtime. `Layout.resize` receives `(size, displayScale)`; existing two-parameter Luau callbacks ignore the extra argument and remain runtime-compatible.
 - **Current Editor protocols:** `FileFormat` and `TextFileFormat`, including document, view, surface, token, diagnostic, completion, and hover support, match the current Editor scripting reference. Verify behavior in the target Editor.
 - **EditorContext rollout errata:** public Editor documentation lists `shader`, `canvas`, `gpuCanvas`, `features`, and `decodeImage` on `EditorContext`, but those methods are intentionally absent from the shipped declaration surface because target-Editor or shipped-source verification is not yet recorded. Do not call them from `FileFormat` views until that evidence promotes them into `EditorContext`; similarly named runtime `Context` methods do not prove Editor availability.
 - **Source-backed early access:** GPU declarations are backed by released runtime wrappers and local public Rive scripting docs, but a declaration does not prove that every Editor build exposes the feature. Use only members present in the declarations and the target Editor documentation.
@@ -72,18 +72,52 @@ Use these evidence tiers when making API claims:
 | Category | Types |
 |----------|-------|
 | **Core** | `Vector`, `Color`, `Mat2D`, `Mat4`, `Promise`, buffer half-float/stride/conversion helpers |
-| **Drawing** | `Path`, `PathCommand`, `PathData`, `Paint`, `Renderer`, `Gradient`, `PathMeasure`, `ContourMeasure`, `ImageSampler`, `Canvas`, `GPUCanvas` |
-| **GPU** | `Shader`, `GPUBuffer`, `GPUTexture`, `GPUTextureView`, `GPUSampler`, `GPUPipeline`, `GPUBindGroupLayout`, `GPUBindGroup`, `GPURenderPass` |
-| **Scene** | `NodeData`, `NodeReadData`, `Artboard<T>`, `Animation` |
+| **Drawing** | `Path`, `PathCommand`, `PathData`, `Paint`, `Renderer`, `Gradient`, `PathMeasure`, `ContourMeasure`, `ImageSampler`, `Canvas`, `GPUCanvas`, `MeshInstances` |
+| **GPU** | `Shader`, `GPUBuffer`, `GPUTexture`, `GPUTextureView`, `GPUSampler`, `GPUPipeline`, `GPUBindGroupLayout`, `GPUBindGroup`, `GPURenderPass`, `GPUTarget` |
+| **Scene** | `NodeData`, `NodeReadData`, `Artboard<T>`, `Animation`, `Drawable`, `PropertyKey`, `NodeRef`, `ArtboardView` |
 | **Data Binding** | `ViewModel`, `Property<T>`, `PropertyImage`, `PropertyBlob`, `PropertyList`, `DataContext`, `Context`, `Data` namespace |
-| **Assets** | `Image`, `Blob`, `Font`, `AudioSource`, `AudioSound`, `Audio` |
-| **Protocols** | `Node<T>`, `Layout<T>`, `Converter<T,I,O>`, `PathEffect<T>`, `ListenerAction<T>`, `TransitionCondition<T>`, `Interpolator<T>`, `FileFormat`, `TextFileFormat` |
+| **Assets** | `Image`, `Blob`, `Font`, `Text`, `TextLine`, `Glyph`, `AudioSource`, `AudioSound`, `Audio` |
+| **Protocols** | `Node<T>`, `Layout<T>`, `Converter<T,I,O>`, `PathEffect<T>`, `ListenerAction<T>`, `Transition<T>`, `TransitionChild`, `TransitionCondition<T>`, `Interpolator<T>`, `FileFormat`, `TextFileFormat` |
 | **File-format support** | `FormatDocument`, `FormatView`, `FormatSurface`, scopes, tokens, diagnostics, completions, hover, theme, scroll, and context callbacks |
 | **Data Values** | `DataValue`, `DataValueNumber`, `DataValueString`, `DataValueBoolean`, `DataValueColor` |
-| **Events** | `PointerEvent`, `KeyboardEvent`, `TextInput`, `FocusEvent`, `ReportedEvent`, `ViewModelChange`, `NoneEvent`, `GamepadConnected`, `GamepadEvent`, `GamepadDisconnected`, `ListenerContext` |
+| **Events** | `PointerEvent`, `ScrollEvent`, `ScrollPhase`, `KeyboardEvent`, `TextInput`, `FocusEvent`, `ReportedEvent`, `ViewModelChange`, `NoneEvent`, `GamepadConnected`, `GamepadEvent`, `GamepadDisconnected`, `ListenerContext` |
+| **Files and networking** | `BindableArtboard`, `RiveFile`, `fetch`, `Response`, `ReadableStream`, `ReadableStreamReader` |
 | **Testing** | `Tests`, `Tester`, `Expect`, `Expectation` |
 
 Script Modules use ordinary authored names in `require("name")` calls. Internal serialization identifiers are not Luau module names.
+
+## 1.3.0 availability and static limits
+
+- Use `Artboard:drawingPasses()` to enumerate ascending passes and
+  `Artboard:drawPass(renderer, pass)` to draw one. The runtime checks −16 through 15.
+- Check `context:features().depthSlice` before specifying the zero-based
+  `ColorAttachment.depthSlice` on a 3D view. Both are present in the released
+  wrapper and absent from the public GPU pages reviewed on 2026-12-26.
+- Guard `Context:gpuTarget()` and its view against nil. Reacquire views per frame.
+- `Transition<T>` composites children. Keep `TransitionChild` and `Drawable` handles
+  in their callbacks. Use `ArtboardView` for borrowed scenes and `NodeRef:get()`
+  for a nullable node. `TransitionCondition<T>` is a separate predicate.
+- `Font` and `Text` require a text-enabled host. Guard nullable Font reads and
+  write a concrete Font. `drawLines` uses 1-based inclusive lines. Reacquire
+  line and glyph handles after changes. A missing caret yields optional values.
+- `ReportedEvent.delaySeconds` and its older invocation alias agree.
+  Scroll, keyboard and text forwarding still need host event tests.
+- `Image.fromPixels` can return nil. `Context:loadImage` takes encoded bytes.
+  `Context:bindableArtboard` uses the current file. Use the returned handle
+  for data access on artboards from a decoded `RiveFile`.
+- `fetch` and `Context:decodeFile` require a ScriptNet build. Only network
+  requests require explicit host opt-in. A response can be read whole or
+  through a single stream reader. Keep network access off unless needed.
+- Signed Web 2.61.0 Chromium probes on 2026-12-26 found those entry points
+  in WebGL2 and neither in Canvas. Both returned a nil GPU target, rendered
+  raw text, handled scroll and transitions and rejected a nil Font write.
+  The two offscreen tint checks failed on Canvas and passed on WebGL2.
+  Native CPU tests verified pass ordering and rejection of pass 16.
+  No network request or GPU slice draw was tested. Editor rollout remains unverified.
+- Keep tools-only `Drawable:properties()`, `Gradient.angular`, authored
+  `Paint.strokePosition`, AnimaScript workers and canary-only features out
+  of portable Luau code. The analyzer uses LSP 1.69.0 with Luau 0.736.
+- Pass `--luaurc path/to/.luaurc` or `--base-luaurc path/to/.luaurc` before files.
 
 ## Required Workflow
 

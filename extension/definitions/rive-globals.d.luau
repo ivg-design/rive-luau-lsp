@@ -1,9 +1,10 @@
 --#METADATA#{"CREATABLE_INSTANCES":[],"SERVICES":[],"TYPE_NAMESPACE_FALLBACKS":{"Data":"__RiveDataViewModel"}}
 
 -- =============================================================================
--- Rive Luau Type Definitions v2.0.0
+-- Rive Luau Type Definitions — release 1.3.0 / Web 2.61.0
+-- Untagged runtime 68fb9d79c2644da77e2742a48f54b334f23ac641. Host capabilities vary.
 -- For use with luau-lsp (https://github.com/JohnnyMorganz/luau-lsp)
--- Complete Rive scripting API with rich documentation for hover tooltips.
+-- Supported Rive source/reference API with documentation and availability limits.
 -- =============================================================================
 
 -- =============================================================================
@@ -11,7 +12,7 @@
 -- =============================================================================
 
 --- Luau's standard buffer library plus the numeric conversion helpers that
---- runtime-v0.1.384 installs on the same global table. The standard members
+--- Web 2.61.0 installs on the same global table. The standard members
 --- are repeated here because a definitions-file declaration replaces the
 --- embedded table rather than merging with it.
 declare buffer: {
@@ -548,6 +549,7 @@ export type BlendMode =
     | "saturation"
     | "color"
     | "luminosity"
+    | "additive"
 
 --- **How the shape is rendered** — filled solid or as an outline.
 ---
@@ -668,6 +670,8 @@ export type PaintDefinition = {
     feather: number?,
     --- Gradient fill. Set a Gradient for color transitions, or `false` to use solid color.
     gradient: (Gradient | false)?,
+    --- Transform applied to the gradient. Omitted means identity.
+    gradientTransform: Mat2D?,
 }
 
 --- **Controls how your shapes look** — the color, fill, stroke, thickness, and blending.
@@ -721,6 +725,9 @@ declare extern type Paint with
     --- read side; to clear via the type checker, use `paint:copy({ gradient = false })`
     --- or a `PaintDefinition` with `gradient = false`.
     gradient: Gradient?
+    --- Gradient transform, read back as a Mat2D. The runtime also accepts nil
+    --- to reset it; this declaration models the non-null read side.
+    gradientTransform: Mat2D
     --- **Make a copy of this paint** with optional changes.
     --- Great for creating variations without modifying the original.
     --- ```lua
@@ -1082,6 +1089,17 @@ declare extern type Renderer with
     function drawImage(self, image: Image, sampler: ImageSampler, blendMode: BlendMode, opacity: number): ()
     --- Draw an image warped onto a triangle mesh. Advanced — used for distortion effects.
     function drawImageMesh(self, image: Image, sampler: ImageSampler, vertices: VertexBuffer, uvs: VertexBuffer, triangles: TriangleBuffer, blendMode: BlendMode, opacity: number): ()
+    --- Draw staged image-mesh instances. Instance values are committed once
+    --- per draw; blend/opacity are stored per instance, not extra arguments.
+    function drawImageMeshInstanced(self, image: Image, sampler: ImageSampler, vertices: VertexBuffer, uvs: VertexBuffer, triangles: TriangleBuffer, instances: MeshInstances): ()
+    --- Multiply subsequent drawing opacity until the matching restore().
+    function modulateOpacity(self, opacity: number): ()
+    --- Multiply subsequent drawing by an ARGB color until restore().
+    --- Check the host. A Web 2.61.0 offscreen tint probe passed on WebGL2 and failed on Canvas.
+    function modulateColor(self, color: Color): ()
+    --- Replace the current color modulation until restore().
+    --- Check the host. A Web 2.61.0 offscreen replacement tint passed on WebGL2 and failed on Canvas.
+    function setColorModulation(self, color: Color): ()
     --- **Bookmark the current position/rotation/clip state** so you can return to it later.
     ---
     --- Think of it like "remember where I am." After save(), you can move, rotate,
@@ -1131,7 +1149,7 @@ declare extern type Renderer with
 end
 
 --- **Vertex position data for mesh rendering.** Used with `renderer:drawImageMesh()`.
---- Created internally by the Rive runtime — you don't create these yourself.
+--- Create an empty buffer with `VertexBuffer()`.
 --- Contains (x, y) positions for each vertex of the mesh.
 declare extern type VertexBuffer with
     --- Append one or more vertex positions.
@@ -1141,7 +1159,7 @@ declare extern type VertexBuffer with
 end
 
 --- **Triangle indices for mesh rendering.** Used with `renderer:drawImageMesh()`.
---- Created internally by the Rive runtime — you don't create these yourself.
+--- Create an empty buffer with `TriangleBuffer()`.
 --- Defines which vertices connect to form triangles.
 declare extern type TriangleBuffer with
     --- Append one triangle from three 1-based vertex indices.
@@ -1149,6 +1167,21 @@ declare extern type TriangleBuffer with
     --- Remove every triangle so the buffer can be rebuilt.
     function reset(self): ()
 end
+
+--- Empty mesh buffers. TriangleBuffer:add uses 1-based vertex indices.
+declare function VertexBuffer(): VertexBuffer
+declare function TriangleBuffer(): TriangleBuffer
+
+--- Per-instance mesh data, staged until Renderer:drawImageMeshInstanced.
+declare extern type MeshInstances with
+    function resize(self, count: number): ()
+    --- Index is zero-based. Optional values default to opacity 1,
+    --- additiveness 0, UV translation(0,0), and UV scale(1,1).
+    --- Omit trailing UV arguments for defaults. Supplied UV arguments must be Vectors.
+    function set(self, index: number, transform: Mat2D, opacity: number?, additiveness: number?, uvTranslate: Vector?, uvScale: Vector?): ()
+end
+
+declare function MeshInstances(count: number?): MeshInstances
 
 -- =============================================================================
 -- HIERARCHY / SCENE
@@ -1175,6 +1208,10 @@ end
 --- end
 --- ```
 declare extern type NodeReadData with
+    --- Local bounds as minimum and maximum points. Empty nodes have a zero box.
+    function bounds(self): (Vector, Vector)
+    --- The node's own box in world coordinates.
+    function worldBounds(self): (Vector, Vector)
     --- **Where the node is** relative to its parent. A Vector with x and y.
     position: Vector
     --- **Rotation angle in radians.** Use `math.deg(node.rotation)` for degrees.
@@ -1227,6 +1264,12 @@ end
 --- end
 --- ```
 declare extern type NodeData with
+    --- Exported name. Can be empty.
+    name: string
+    --- Local bounds as minimum and maximum points. Empty nodes have a zero box.
+    function bounds(self): (Vector, Vector)
+    --- The node's own box in world coordinates.
+    function worldBounds(self): (Vector, Vector)
     --- **Where the node is** relative to its parent (read/write).
     position: Vector
     --- **Rotation angle in radians** (read/write).
@@ -1266,12 +1309,28 @@ declare extern type NodeData with
     function decompose(self, worldTransform: Mat2D): ()
 end
 
+--- An authored Input<NodeRef>. The target is writable while resolved and alive.
+declare extern type NodeRef with
+    function get(self): NodeData?
+end
+
+--- A borrowed scene. Its nodes can be edited while the owner is alive.
+--- A view has no playback, drawing or instancing methods.
+declare extern type ArtboardView with
+    width: number
+    height: number
+    children: { NodeData }
+    function bounds(self): (Vector, Vector)
+    function node(self, name: string): NodeData?
+end
+
 -- =============================================================================
 -- EVENTS
 -- =============================================================================
 
 --- Pointer interaction kind reported by the current Editor reference.
---- The Editor currently labels this event-kind surface Coming soon.
+--- Source and current Editor-reference surface; actual input delivery is a
+--- separate host/runtime validation step.
 export type PointerType =
     "pointerEnter"
     | "pointerExit"
@@ -1328,11 +1387,13 @@ declare PointerEvent: {
 }
 
 --- Phase of a keyboard interaction in the current Editor reference.
---- The Editor currently labels keyboard events Coming soon.
+--- Current Editor reference and released source agree on these phases.
 export type KeyPhase = "down" | "repeat" | "up"
 
 --- Keyboard payload exposed by the current Editor reference.
 declare extern type KeyboardEvent with
+    --- Claim this event. Pass true to let subsequent listeners see it too.
+    function hit(self, isTranslucent: boolean?): ()
     --- Numeric Rive key code for the key that changed.
     key: number
     --- True when Shift was held.
@@ -1350,18 +1411,40 @@ end
 --- Legacy name retained as an exact alias of `KeyboardEvent`.
 export type KeyboardInvocation = KeyboardEvent
 
+--- Wheel/trackpad gesture phase. Direct touch uses PointerEvent instead.
+export type ScrollPhase = "begin" | "update" | "end" | "momentum" | "inertiaCancel"
+
+--- Local-space wheel or trackpad event delivered to pointerScroll.
+declare extern type ScrollEvent with
+    id: number
+    position: Vector
+    delta: Vector
+    phase: ScrollPhase
+    precise: boolean
+    timeStamp: number
+    --- Claim this scroll; an unclaimed event passes to content behind it.
+    function hit(self): ()
+end
+
+declare ScrollEvent: {
+    --- Defaults: update phase, false precise, zero timestamp.
+    new: (id: number, position: Vector, delta: Vector, phase: ScrollPhase?, precise: boolean?, timeStamp: number?) -> ScrollEvent,
+}
+
 --- Text input payload. This is text after keyboard layout/input-method handling.
---- The current Editor reference labels this event type Coming soon; the
---- released runtime wrapper is present, so this declaration records both facts.
+--- Current Editor reference and released source expose the text payload;
+--- this declaration does not prove target-host keyboard/IME dispatch.
 declare extern type TextInput with
+    --- Claim this event. Pass true to let subsequent listeners see it too.
+    function hit(self, isTranslucent: boolean?): ()
     text: string
 end
 
 --- Legacy name retained as an exact alias of `TextInput`.
 export type TextInputInvocation = TextInput
 
---- Focus-change payload for listener actions. The current Editor reference
---- labels this event type Coming soon; runtime-v0.1.344 has the wrapper.
+--- Focus-change payload for listener actions. The wrapper was first verified
+--- at runtime-v0.1.344 and remains in the Web 2.61.0 source/reference surface.
 declare extern type FocusEvent with
     isFocus: boolean
 end
@@ -1369,22 +1452,18 @@ end
 --- Legacy name retained as an exact alias of `FocusEvent`.
 export type FocusInvocation = FocusEvent
 
---- Reported-event payload in the current Editor reference. It is marked Coming
---- soon there and intentionally exposes no members.
+--- Reported-event payload. The released wrapper and current Editor reference
+--- expose the elapsed time since the reporting keyframe (zero for listeners).
 declare extern type ReportedEvent with
-end
-
---- Runtime payload exposed by the exact runtime-v0.1.344 reported-event
---- dispatch wrapper. The current Editor reference still declares
---- `ReportedEvent` as an empty Coming soon type, so `ListenerContext` returns
---- that editor-facing type instead.
-declare extern type ReportedEventInvocation with
-    --- Delay reported by the source event, in seconds.
     delaySeconds: number
 end
 
+--- Compatible legacy name. Older Editor references were opaque; the current
+--- source/reference payload now agrees, so both names expose delaySeconds.
+export type ReportedEventInvocation = ReportedEvent
+
 --- ViewModel-change payload for listener actions. The current Editor reference
---- marks this opaque event type Coming soon.
+--- retains this event as an opaque payload.
 declare extern type ViewModelChange with
 end
 
@@ -1395,8 +1474,8 @@ export type ViewModelChangeInvocation = ViewModelChange
 export type GamepadMappingKind = "standard" | "unknown"
 
 --- Full gamepad state supplied when a device is connected.
---- The live editor reference currently labels this callback surface Coming soon;
---- declarations provide analyzer parity without asserting runtime rollout.
+--- Source/reference coverage does not establish actual device delivery in a
+--- particular host; hardware dispatch remains a separate live check.
 declare extern type GamepadConnected with
     deviceId: number
     buttonMask: number
@@ -1479,7 +1558,7 @@ declare extern type GamepadDisconnected with
 end
 
 --- Empty payload for listener actions that did not carry event data. The
---- current Editor reference marks this opaque event type Coming soon.
+--- current Editor reference keeps this payload opaque.
 declare extern type NoneEvent with
 end
 
@@ -1491,8 +1570,8 @@ export type NoneInvocation = NoneEvent
 --- Listener actions can be triggered by different event kinds. Use the
 --- `is...()` guard before reading a payload through the matching `as...()`
 --- accessor.
---- The current Editor reference labels ListenerContext Coming soon, while
---- runtime-v0.1.384 supplies the event-specific dispatch wrappers below.
+--- Current Editor reference and Web 2.61.0 supply the event-specific
+--- dispatch wrappers below. Static types do not establish event delivery.
 declare extern type ListenerContext with
     --- True when this listener action was triggered by a pointer event.
     function isPointerEvent(self): boolean
@@ -1643,7 +1722,9 @@ export type PropertyColor = Property<Color>
 --- ```
 export type PropertyImage = Property<Image?>
 
---- A font asset property. The value is an opaque `Font` asset or nil.
+--- A font asset property. Reads may be nil. The runtime setter requires a
+--- non-null Font; this shared read/write Property type cannot reject nil
+--- writes statically. Guard reads and assign a concrete replacement Font.
 export type PropertyFont = Property<Font?>
 
 --- A blob asset property. The value accepts an opaque `Blob`, a string, a
@@ -1712,7 +1793,7 @@ export type PropertyEnum = Property<string> & {
 --- ```
 declare extern type ViewModel with
     --- Name of this ViewModel definition. The current Editor reference marks
-    --- this field Coming soon; runtime-v0.1.384 does not expose it as a
+    --- this field Coming soon; Web 2.61.0 does not expose it as a
     --- dedicated property, so analyzer acceptance is not runtime proof.
     name: string
     --- Get a number property by name. Returns nil if not found.
@@ -1753,6 +1834,8 @@ declare extern type ViewModel with
     function getFont(self, name: string): PropertyFont?
     --- Get a blob property by name. Returns nil if not found.
     function getBlob(self, name: string): PropertyBlob?
+    --- Assign a BindableArtboard to the property's value, or nil to clear it.
+    function getArtboard(self, name: string): Property<BindableArtboard?>?
     --- Create an independent copy of this ViewModel. Pass an optional named
     --- template instance; an unknown name falls back to the default instance.
     --- Changes to the copy won't affect the original.
@@ -1825,7 +1908,7 @@ export type PropertyList = {
 --- print(hp.value)
 --- ```
 export type PropertyViewModel = {
-    --- **The nested ViewModel.** Use this to access its properties.
+    --- Read or replace the nested ViewModel. Ownership and cycle checks run at runtime.
     value: ViewModel,
 }
 
@@ -1890,6 +1973,9 @@ export type GPUFeatures = {
     maxTextureSize3D: number,
     anisotropicFiltering: boolean,
     texture3D: boolean,
+    --- Web 2.61.0 source. Check before rendering to a slice of a 3D texture.
+    --- Texture sampling support alone does not establish this capability.
+    depthSlice: boolean,
     textureArrays: boolean,
     colorBufferFloat: boolean,
     colorBufferHalfFloat: boolean,
@@ -1901,6 +1987,10 @@ export type GPUFeatures = {
     maxUniformBufferSize: number,
     maxSamplers: number,
     maxSamples: number,
+    --- Dynamic uniform buffer offsets must be multiples of this alignment.
+    minUniformBufferOffsetAlignment: number,
+    --- True when a shader can read individual samples of a multisampled texture.
+    multisampledTextureRead: boolean,
 }
 
 --- Color texture formats accepted by GPU textures, pipelines, and canvas views.
@@ -2079,7 +2169,7 @@ export type GPUPipelineDesc = {
 export type GPUBindGroupLayoutDesc = {
     shader: Shader,
     --- Optional separate shader carrying the fragment stage. Accepted
-    --- runtime-v0.1.384 merges its binding map with `shader`.
+    --- Web 2.61.0 merges its binding map with `shader`.
     fragment: Shader?,
     groupIndex: number,
     dynamicUBOs: { number }?,
@@ -2111,6 +2201,9 @@ export type GPUBindGroupDesc = {
 }
 
 export type ColorAttachment = {
+    --- For 3D views only. Use a zero-based whole slice within this mip's depth.
+    --- Check features().depthSlice first. Bounds and support are checked at runtime.
+    depthSlice: number?,
     --- Omit to draw directly into the receiving `GPUCanvas`.
     view: GPUTextureView?,
     --- MSAA resolve target. Usually `gpuCanvas:colorView()`.
@@ -2274,6 +2367,72 @@ declare extern type GPUCanvas with
     function resize(self, width: number, height: number): ()
 end
 
+--- An ORE host render target. Unlike GPUCanvas it does not promise sampling
+--- or retained contents. Target views are frame-scoped and may be nil.
+declare extern type GPUTarget with
+    width: number
+    height: number
+    format: ColorFormat
+    sampleCount: number
+    view: GPUTextureView?
+    --- Call during draw and finish the pass. All attachments must have
+    --- compatible formats/sample counts; a resized view must be reacquired.
+    function beginRenderPass(self, descriptor: RenderPassDesc): GPURenderPass
+end
+
+--- An artboard property value. Own-file bindings have no independent data.
+declare extern type BindableArtboard with
+    name: string
+    data: ViewModel?
+end
+
+--- Embedded file decoded on a ScriptNet build. Omit the name for the default artboard.
+declare extern type RiveFile with
+    artboardNames: { string }
+    --- Get a new instance with its own optional ViewModel in .data.
+    function artboard(self, name: string?): Artboard<ViewModel?>?
+    --- Get a handle suitable for ViewModel:getArtboard() properties.
+    function bindableArtboard(self, name: string?): BindableArtboard?
+end
+
+--- Optional ScriptNet request settings. Host policy controls allowed requests.
+export type FetchOptions = {
+    method: string?,
+    headers: { [string]: string }?,
+    body: (string | buffer)?,
+    --- Non-negative timeout in milliseconds.
+    timeout: number?,
+}
+
+declare extern type ReadableStreamReader with
+    --- Read another chunk. Once done, value is absent.
+    function read(self): Promise<{ done: boolean, value: buffer? }>
+    function cancel(self): ()
+end
+
+declare extern type ReadableStream with
+    locked: boolean
+    --- A body has only one reader. A whole-body read also prevents streaming.
+    function getReader(self): ReadableStreamReader
+end
+
+--- ScriptNet response. Choose one of text(), arrayBuffer() or a body reader.
+declare extern type Response with
+    status: number
+    statusText: string
+    ok: boolean
+    url: string
+    headers: { [string]: string }
+    body: ReadableStream
+    function header(self, name: string): string?
+    function text(self): Promise<string>
+    function arrayBuffer(self): Promise<buffer>
+end
+
+--- Requires a ScriptNet build and explicit host opt-in for network requests.
+--- Web 2.61.0 WebGL2 exposed this global in a Chromium probe. Canvas did not.
+declare function fetch(url: string, options: FetchOptions?): Promise<Response>
+
 --- Runtime context passed to `init()`. Your bridge to the Rive editor.
 ---
 --- Provides access to:
@@ -2292,9 +2451,20 @@ end
 --- end
 --- ```
 declare extern type Context with
+    --- The script's hosting artboard, if it belongs to a component.
+    function artboard(self): ArtboardView?
+    --- The script's transform node, when available.
+    function node(self): NodeData?
+    --- A binding from the script's own file. Omit the name for its default artboard.
+    function bindableArtboard(self, name: string?): BindableArtboard?
+    --- Requires a ScriptNet build. Decodes a nonempty buffer locally even with fetch disabled.
+    --- The current implementation settles the promise on the calling thread.
+    function decodeFile(self, data: buffer): Promise<RiveFile>
+    --- Decode encoded image bytes to a drawable image using the host factory.
+    function loadImage(self, data: buffer): Promise<Image>
     --- Log through the current Editor host. Use dot-call syntax:
     --- `context.log("message")`. The installed Editor reference exposes this
-    --- on both script backends; released runtime-v0.1.384 source does not make
+    --- on both script backends; released Web 2.61.0 source does not make
     --- a standalone Luau runtime claim for it.
     log: (message: string) -> ()
     --- Get the ViewModel bound to the artboard this script is on.
@@ -2313,6 +2483,8 @@ declare extern type Context with
     --- local img = context:image("background")
     --- ```
     function image(self, name: string): Image?
+    --- Get a font asset by name. Unknown or unavailable assets return nil.
+    function font(self, name: string): Font?
     --- Load a blob (binary data) asset by name. Returns nil if not found.
     --- In an imported library, bare names resolve in library scope first;
     --- use `lib:LibraryLabel/path` to select a labeled library asset.
@@ -2329,7 +2501,11 @@ declare extern type Context with
     --- Create a GPU canvas for custom shader render passes.
     --- Omit the descriptor when the canvas should be resized later in layout.
     function gpuCanvas(self, options: GPUCanvasOptions?): GPUCanvas
-    --- Return GPU feature limits for the active runtime.
+    --- Nil unless a recording ORE host exposes a target. This does not prove
+    --- availability in every Editor build or Web renderer.
+    function gpuTarget(self): GPUTarget?
+    --- Return GPU feature limits. A recording context with an unknown replay
+    --- device can raise an error here. Without ORE the fallback reports depthSlice false.
     function features(self): GPUFeatures
     --- Load a shader asset by name, without the `.wgsl` extension.
     --- In an imported library, bare names resolve in library scope first;
@@ -2347,12 +2523,133 @@ end
 -- ASSETS
 -- =============================================================================
 
---- Opaque font asset. Font properties can be read or assigned through a
---- `Property<Font?>`; the runtime does not expose font methods to Luau.
+--- Variable font axis; OpenType tags are four-character strings.
+export type FontAxis = {
+    tag: string,
+    min: number,
+    default: number,
+    max: number,
+}
+
+--- Font asset with metrics at one-point size. Context:font and Font.decode
+--- may return nil. Decode/outlines and raw Text require WITH_RIVE_TEXT.
 declare extern type Font with
+    ascent: number
+    descent: number
+    capHeight: number
+    xHeight: number
+    weight: number
+    isItalic: boolean
+    axes: { FontAxis }
+    features: { string }
+    function lineHeight(self, size: number): number
+    function hasGlyph(self, codepoint: number): boolean
+    function axisValue(self, tag: string): number
+    function withOptions(self, axes: { [string]: number }?, features: { [string]: number }?): Font
+    function glyphPath(self, glyphId: number): Path
 end
 
---- Image asset loaded from the .riv file. Obtain via `context:image(name)`.
+declare Font: {
+    --- Decode TrueType/OpenType bytes; invalid data returns nil.
+    decode: (bytes: buffer) -> Font?,
+}
+
+export type TextSizing = "autoWidth" | "autoHeight" | "fixed"
+export type TextOverflow = "visible" | "hidden" | "clipped" | "ellipsis"
+export type TextAlign = "left" | "right" | "center" | "start" | "end" | "justify"
+export type TextWrap = "wrap" | "noWrap"
+export type TextWordBreak = "breakWord" | "normal" | "breakAll"
+export type TextOrigin = "top" | "baseline"
+export type TextDirection = "auto" | "ltr" | "rtl"
+
+export type TextRunStyle = {
+    font: Font,
+    size: number?,
+    lineHeight: number?,
+    letterSpacing: number?,
+    paint: Paint?,
+    foregroundColor: Color?,
+    highlight: Paint?,
+    underline: Paint?,
+    strikethrough: Paint?,
+}
+
+--- One placed glyph. Reacquire glyph/line handles after changing the Text.
+declare extern type Glyph with
+    id: number
+    font: Font
+    size: number
+    x: number
+    y: number
+    advance: number
+    textIndex: number
+    direction: "ltr" | "rtl"
+    isColor: boolean
+    transform: Mat2D
+    function path(self): Path
+end
+
+--- A shaped line. Line/glyph indices and text positions are 1-based
+--- codepoint indices, not bytes. Layout handles go stale when Text changes.
+declare extern type TextLine with
+    index: number
+    x: number
+    top: number
+    baseline: number
+    bottom: number
+    width: number
+    direction: "ltr" | "rtl"
+    firstIndex: number
+    lastIndex: number
+    glyphCount: number
+    function glyph(self, index: number): Glyph
+    function glyphs(self): { Glyph }
+    function __iter(self): ((TextLine, number) -> (number?, Glyph), TextLine, number)
+end
+
+--- Styled raw text with the runtime shaper (WITH_RIVE_TEXT). Source-confirmed
+--- in Web 2.61.0; shaping, drawing and editor rollout require host execution.
+declare extern type Text with
+    sizing: TextSizing
+    overflow: TextOverflow
+    align: TextAlign
+    wrap: TextWrap
+    wordBreak: TextWordBreak
+    origin: TextOrigin
+    direction: TextDirection
+    maxWidth: number
+    maxHeight: number
+    paragraphSpacing: number
+    --- Runtime read-only values.
+    length: number
+    isEmpty: boolean
+    lineCount: number
+    function append(self, text: string, style: TextRunStyle): ()
+    function clear(self): ()
+    function draw(self, renderer: Renderer, paint: Paint?): ()
+    --- Draw an inclusive range of 1-based lines, clamped to the available lines.
+    function drawLines(self, renderer: Renderer, first: number, last: number, paint: Paint?): ()
+    function bounds(self): (Vector, Vector)
+    --- Out-of-range indices raise an error.
+    function line(self, index: number): TextLine
+    function lines(self): { TextLine }
+    function hitTest(self, position: Vector): number
+    --- The Web 2.61.0 wrapper returns no values when no visual caret exists. Public
+    --- reference prose mentions nil but its non-null tuple is too narrow.
+    function caret(self, index: number): (number?, number?, number?)
+    function selectionRects(self, from: number, to: number): { { min: Vector, max: Vector } }
+end
+
+declare Text: {
+    new: () -> Text,
+}
+
+declare Image: {
+    --- Copy width * height * 4 premultiplied RGBA8 bytes. Creation can fail.
+    fromPixels: (width: number, height: number, data: buffer) -> Image?,
+}
+
+--- Image asset or decoded image. Asset dimensions can be zero before decode.
 ---
 --- Draw with `renderer:drawImage()` or `renderer:drawImageMesh()`.
 ---
@@ -2360,7 +2657,7 @@ end
 --- ```lua
 --- local img = context:image("logo")
 --- local sampler = ImageSampler("clamp", "clamp", "bilinear")
---- renderer:drawImage(img, sampler, "srcOver", 1.0)
+--- if img then renderer:drawImage(img, sampler, "srcOver", 1.0) end
 --- ```
 declare extern type Image with
     --- Width of the image in pixels.
@@ -2420,7 +2717,7 @@ declare ImageSampler: ((wrapX: ImageWrap, wrapY: ImageWrap, filter: ImageFilter)
 --- local b = context:blob("config")
 --- if b then
 ---     print(b.name, b.size, "bytes")
----     -- Empty blobs have nil data in runtime-v0.1.384.
+---     -- Empty blobs have nil data in Web 2.61.0.
 ---     if b.data then
 ---         print(buffer.len(b.data))
 ---     end
@@ -2455,7 +2752,7 @@ end
 --- ```
 declare extern type AudioSource with
     --- Duration of the source in seconds. Confirmed by the released
-    --- runtime-v0.1.344 Lua wrapper despite stale docs marking it Coming soon.
+    --- runtime-v0.1.344 Lua wrapper and retained at the selected boundary.
     duration: number
 end
 
@@ -2547,6 +2844,22 @@ end
 ---     self.child:draw(renderer)
 --- end
 --- ```
+--- Resolved once from an artboard's custom-property name table.
+export type PropertyKey = number
+--- Enumeration records exist only in WITH_RIVE_TOOLS hosts; the portable
+--- Drawable below deliberately omits the tools-only properties() method.
+export type DrawablePropertyKind = "number" | "boolean" | "string" | "color" | "enum" | "trigger"
+export type DrawableProperty = { name: string, kind: DrawablePropertyKind }
+
+--- Callback-scoped draw visitor handle. Do not retain it outside the visitor.
+export type Drawable = {
+    number: (self: Drawable, key: PropertyKey) -> number?,
+    boolean: (self: Drawable, key: PropertyKey) -> boolean?,
+    color: (self: Drawable, key: PropertyKey) -> Color?,
+    string: (self: Drawable, key: PropertyKey) -> string?,
+    draw: (self: Drawable, renderer: Renderer) -> (),
+}
+
 export type Artboard<T = nil> = {
     --- Artboard width in pixels (read/write).
     width: number,
@@ -2557,9 +2870,17 @@ export type Artboard<T = nil> = {
     --- Associated ViewModel data (typed). Read-only.
     data: T,
     --- Draw the artboard's current state to the renderer.
-    draw: (self: Artboard<T>, renderer: Renderer) -> (),
-    --- Advance all animations and state machines by `deltaTime` seconds.
-    --- Returns false when a non-looping animation completes.
+    draw: (self: Artboard<T>, renderer: Renderer, visitor: ((context: any, drawable: Drawable, renderer: Renderer) -> ())?, context: any?) -> (),
+    --- Return the artboard's active pass numbers in ascending order, including nested content.
+    --- A scoped child draws its own passes inside the host's slot.
+    drawingPasses: (self: Artboard<T>) -> { number },
+    --- Draw one pass using the normal transforms and clips. The runtime checks -16 through 15.
+    drawPass: (self: Artboard<T>, renderer: Renderer, pass: number) -> (),
+    --- Draw with the file-scoped modulation key obtained from propertyKey.
+    drawModulated: (self: Artboard<T>, renderer: Renderer, key: PropertyKey) -> (),
+    propertyKey: (self: Artboard<T>, name: string) -> PropertyKey,
+    --- Advance by seconds. A hosted artboard inherits the presenting artboard's display scale.
+    --- True requests another advance.
     advance: (self: Artboard<T>, deltaTime: number) -> boolean,
     --- Create an independent copy of this artboard, optionally with a different ViewModel.
     --- ```lua
@@ -2580,19 +2901,25 @@ export type Artboard<T = nil> = {
     --- Get a named node for reading/writing properties. Returns nil if not found.
     --- ```lua
     --- local shape = artboard:node("MyShape")
-    --- shape.x = 100
+    --- if shape then shape.x = 100 end
     --- ```
     node: (self: Artboard<T>, name: string) -> NodeData?,
     --- Add this artboard's outline to a path, optionally transformed.
     addToPath: (self: Artboard<T>, path: Path, transform: Mat2D?) -> (),
-    --- Handle a pointer-down event. Returns hit count (0 = no hit).
+    --- Handle a pointer-down event. Returns a hit result (0 = no hit).
     pointerDown: (self: Artboard<T>, event: PointerEvent) -> number,
-    --- Handle a pointer-up event. Returns hit count (0 = no hit).
+    --- Handle a pointer-up event. Returns a hit result (0 = no hit).
     pointerUp: (self: Artboard<T>, event: PointerEvent) -> number,
-    --- Handle a pointer-move event. Returns hit count (0 = no hit).
+    --- Handle a pointer-move event. Returns a hit result (0 = no hit).
     pointerMove: (self: Artboard<T>, event: PointerEvent) -> number,
-    --- Handle a pointer-exit event. Returns hit count (0 = no hit).
+    --- Handle a pointer-exit event. Returns a hit result (0 = no hit).
     pointerExit: (self: Artboard<T>, event: PointerEvent) -> number,
+    --- Forward a wheel or trackpad event. A nonzero result means it was hit.
+    pointerScroll: (self: Artboard<T>, event: ScrollEvent) -> number,
+    --- Forward to the focused control. Unhandled Tab can move focus in the hosted artboard.
+    keyboardEvent: (self: Artboard<T>, event: KeyboardEvent) -> boolean,
+    --- Return true when a focused control accepted this input.
+    textEvent: (self: Artboard<T>, event: TextInput) -> boolean,
     --- Forward a gamepad-connected event into this artboard's state machine.
     gamepadConnected: (self: Artboard<T>, event: GamepadConnected) -> number,
     --- Forward a gamepad state-change event into this artboard's state machine.
@@ -2810,13 +3137,13 @@ export type Input<T> = T
 --- **A value your script provides** that the Editor can type-check.
 ---
 --- The current Editor reference marks Output Coming soon, and
---- runtime-v0.1.384 has no distinct Output binding. Keep it as an annotation
+--- Web 2.61.0 has no distinct Output binding. Keep it as an annotation
 --- surface without treating analyzer-clean output as execution evidence.
 ---
 --- **Example:**
 --- ```lua
 --- type PlannedBindings = {
----     -- Type-only placeholder; runtime-v0.1.384 does not bind this field.
+---     -- Type-only placeholder; Web 2.61.0 does not bind this field.
 ---     result: Output<number>,
 --- }
 --- ```
@@ -2848,6 +3175,7 @@ export type Output<T> = T
 --- **Pointer methods (optional):**
 --- - `pointerDown(self, event)`, `pointerMove(self, event)`
 --- - `pointerUp(self, event)`, `pointerExit(self, event)`
+--- - `pointerScroll(self, event)` for wheel and trackpad input
 ---
 --- **Keyboard/text methods (optional):**
 --- - `keyboardEvent(self, event)` returns true to stop propagation
@@ -2886,12 +3214,13 @@ export type Node<T> = T & {
     pointerMove: ((self: T, event: PointerEvent) -> ())?,
     pointerUp: ((self: T, event: PointerEvent) -> ())?,
     pointerExit: ((self: T, event: PointerEvent) -> ())?,
+    pointerScroll: ((self: T, event: ScrollEvent) -> ())?,
     --- Compatible legacy callbacks retained with the Editor's current event
     --- type names. They are not listed on the current Node reference surface.
     keyboardEvent: ((self: T, event: KeyboardEvent) -> boolean?)?,
     textEvent: ((self: T, event: TextInput) -> boolean?)?,
-    --- Current editor gamepad callbacks. The editor reference labels these
-    --- Coming soon, so declaration coverage does not imply runtime rollout.
+    --- Current source/reference gamepad callbacks. Declaration coverage does
+    --- not establish actual hardware delivery in the target host.
     gamepadConnected: ((self: T, event: GamepadConnected) -> ())?,
     gamepadEvent: ((self: T, event: GamepadEvent) -> ())?,
     gamepadDisconnected: ((self: T, event: GamepadDisconnected) -> ())?,
@@ -2906,7 +3235,7 @@ export type Node<T> = T & {
 --- - `resize(self, size, displayScale)` — optional; called when the layout
 ---   size or presenting-surface scale changes
 ---
---- Released runtime-v0.1.384 passes device pixels per layout point as
+--- Released Web 2.61.0 passes device pixels per layout point as
 --- `displayScale`. Existing two-parameter Luau callbacks remain compatible:
 --- Luau ignores the additional argument when the function does not declare it.
 ---
@@ -3015,6 +3344,28 @@ export type ListenerAction<T> = T & {
     perform: ((self: T, pointerEvent: PointerEvent) -> ())?,
 }
 
+--- Callback-scoped Transition child. It is valid only during changed/draw.
+declare extern type TransitionChild with
+    --- Obtain during changed or draw. The borrowed view can outlive the callback
+    --- until the transition ends or the child is replaced.
+    artboard: ArtboardView?
+    width: number
+    height: number
+    function draw(self, renderer: Renderer): ()
+end
+
+--- Composites outgoing/incoming children; this is not TransitionCondition.
+--- Source and reference-confirmed in Web 2.61.0. Runtime interruption/lifetime and
+--- target Editor availability must be checked with an actual authored file.
+export type Transition<T> = T & {
+    init: ((self: T, context: Context) -> boolean)?,
+    changed: ((self: T, from: TransitionChild?, to: TransitionChild?, direction: number) -> ())?,
+    advance: (self: T, seconds: number) -> boolean,
+    draw: (self: T, renderer: Renderer, from: TransitionChild?, to: TransitionChild?) -> (),
+    --- Defaults to true.
+    managesTo: boolean?,
+}
+
 --- Transition condition script — custom logic for state machine transitions.
 ---
 --- **Required:** `evaluate(self)` — return true to allow the transition, false to block it.
@@ -3044,7 +3395,7 @@ export type TransitionCondition<T> = T & {
 ---
 --- `transform()` remaps the normalized factor before interpolation. Use
 --- `transformValue()` when the interpolation itself needs custom behavior.
---- If either method is omitted, runtime-v0.1.384 falls back to linear
+--- If either method is omitted, Web 2.61.0 falls back to linear
 --- interpolation. The current Editor reference lists both methods as required;
 --- this declaration follows the released runtime's callable fallback behavior.
 export type Interpolator<T> = T & {

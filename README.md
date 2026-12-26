@@ -1,7 +1,7 @@
 # Rive Luau LSP
 
 <p align="center">
-  <img src="extension/icon.png" alt="Rive Luau LSP" width="128" height="128">
+  <img src="https://raw.githubusercontent.com/ivg-design/rive-luau-lsp/main/extension/icon.png" alt="Rive Luau LSP" width="128" height="128">
 </p>
 
 <p align="center">
@@ -39,8 +39,8 @@
 
 ## Features
 
-- **Autocomplete** — context-aware suggestions for the entire Rive scripting API, standard Luau library, and your own code
-- **Hover documentation** — educational tooltips that explain every type, method, property, and parameter in plain English with practical examples
+- **Autocomplete** — context-aware suggestions for the supported Rive scripting API, standard Luau library, and your own code
+- **Hover documentation** — plain-language tooltips for supported types and methods, with practical examples
 - **Real-time diagnostics** — catches type errors, missing properties, and undefined variables as you type
 - **Go-to-definition** — jump to where any symbol is defined
 - **Syntax highlighting** — full Luau grammar support including Markdown code blocks
@@ -122,6 +122,8 @@ The analyzer accepts one or more files or directories and passes analyzer option
 ./bin/rive/rive-luau-analyze --formatter=plain myScript.luau
 ```
 
+The analyzer wrapper accepts `--luaurc path/to/.luaurc` as an alias for the native `--base-luaurc` option. Both forms preserve configuration errors and diagnostic exit codes.
+
 ### Direct language-server command
 
 The `rive-luau-lsp` wrapper starts the language server over stdio with the bundled Rive definitions, Luau documentation, SolverV2, and forced strict mode. Configure the wrapper itself as the LSP client command; it adds the `lsp` subcommand. It does not print one-shot diagnostics. An LSP client can invoke the binary directly with the same settings:
@@ -152,7 +154,7 @@ cp -r skills/claude/rive-luau-lsp .claude/skills/
 
 Then invoke with `/rive-luau-lsp` or let Claude auto-trigger when working with `.luau` files.
 
-See [`skills/claude/rive-luau-lsp/SKILL.md`](skills/claude/rive-luau-lsp/SKILL.md)
+See [`skills/claude/rive-luau-lsp/SKILL.md`](https://github.com/ivg-design/rive-luau-lsp/blob/main/skills/claude/rive-luau-lsp/SKILL.md)
 
 ### OpenAI Codex
 
@@ -166,9 +168,9 @@ cp -r skills/codex/rive-luau-lsp ~/.agents/skills/
 cp -r skills/codex/rive-luau-lsp .agents/skills/
 ```
 
-Codex will auto-trigger the skill when working with Rive Luau scripts. You can also invoke it explicitly as `$rive-luau-lsp`. The skill uses the packaged `rive-luau-analyze` CLI; it does not depend on a separate type-check function tool.
+Codex can auto-trigger the skill when working with Rive Luau scripts. You can also invoke it explicitly as `$rive-luau-lsp`. The skill uses the packaged `rive-luau-analyze` CLI; it does not depend on a separate type-check function tool.
 
-See [`skills/codex/rive-luau-lsp/SKILL.md`](skills/codex/rive-luau-lsp/SKILL.md) and [`skills/codex/rive-luau-lsp/agents/openai.yaml`](skills/codex/rive-luau-lsp/agents/openai.yaml)
+See [`skills/codex/rive-luau-lsp/SKILL.md`](https://github.com/ivg-design/rive-luau-lsp/blob/main/skills/codex/rive-luau-lsp/SKILL.md) and [`skills/codex/rive-luau-lsp/agents/openai.yaml`](https://github.com/ivg-design/rive-luau-lsp/blob/main/skills/codex/rive-luau-lsp/agents/openai.yaml)
 
 ### Other LSP-Compatible Editors (Cursor, Windsurf, Neovim, etc.)
 
@@ -229,19 +231,25 @@ A modified build of [luau-lsp](https://github.com/JohnnyMorganz/luau-lsp) by Joh
 
 ### Type Definitions (`extension/definitions/rive-globals.d.luau`)
 
-The callable runtime tier targets released Rive Web 2.42.1 / C++ `runtime-v0.1.384`, which embeds the `rive_0_734` Luau fork. The LSP uses Luau 0.736 for parsing and type checking; that does not upgrade the target runtime. `Layout.resize(self, size, displayScale)` now includes the released presenting-surface scale; existing two-parameter Luau callbacks remain runtime-compatible. `FileFormat` and `TextFileFormat` are current stable Editor protocols. Source-backed GPU declarations remain early access and require target-Editor verification. Types labeled **Coming soon** remain reference-only.
+The **1.3.0** declarations target Rive Web **2.61.0**, checked on **2026-12-26**.
+Web source `69a11004b92922795d0a6b77473a451799b42e74` embeds the untagged
+C++ revision `68fb9d79c2644da77e2742a48f54b334f23ac641` (file format 7.6).
+The runtime uses `rive_0_734_break`. The language server uses engine 1.69.0
+and Luau 0.736 for static analysis. Check feature availability in your host
+and Editor before relying on a declaration.
 
 | Category | Types |
 |----------|-------|
 | **Core** | `Vector`, `Color`, `Mat2D`, `Mat4`, `Promise`, runtime buffer half-float/stride/conversion helpers |
-| **Drawing** | `Path`, `PathCommand`, `PathData`, `Paint`, `Renderer`, `Gradient`, `PathMeasure`, `ContourMeasure`, `ImageSampler`, `Canvas`, `GPUCanvas` |
-| **GPU Shaders** | `Shader`, `GPUBuffer`, `GPUTexture`, `GPUTextureView`, `GPUSampler`, `GPUPipeline`, `GPUBindGroupLayout`, `GPUBindGroup`, `GPURenderPass` |
-| **Scene** | `NodeData`, `NodeReadData`, `Artboard<T>`, `Animation` |
+| **Drawing** | `Path`, `PathCommand`, `PathData`, `Paint`, `Renderer`, `Gradient`, `PathMeasure`, `ContourMeasure`, `ImageSampler`, `Canvas`, `GPUCanvas`, `MeshInstances` |
+| **GPU Shaders** | `Shader`, `GPUBuffer`, `GPUTexture`, `GPUTextureView`, `GPUSampler`, `GPUPipeline`, `GPUBindGroupLayout`, `GPUBindGroup`, `GPURenderPass`, `GPUTarget` |
+| **Scene** | `NodeData`, `NodeReadData`, `Artboard<T>`, `ArtboardView`, `NodeRef`, `Animation`, `Drawable`, `PropertyKey` |
 | **Data Binding** | `ViewModel`, `Property<T>`, `PropertyImage`, `PropertyList`, `DataContext`, `Context`, `Data` namespace |
-| **Assets** | `Image`, `Blob`, `Font`, `AudioSource`, `AudioSound`, `Audio` |
-| **Script Protocols** | `Node<T>`, `Layout<T>`, `Converter<T,I,O>`, `PathEffect<T>`, `ListenerAction<T>`, `TransitionCondition<T>`, `Interpolator<T>`, `FileFormat`, `TextFileFormat` |
+| **Assets** | `Image`, `Blob`, `Font`, `Text`, `TextLine`, `Glyph`, `FontAxis`, `TextRunStyle`, `AudioSource`, `AudioSound`, `Audio` |
+| **Files and networking** | `BindableArtboard`, `RiveFile`, `fetch`, `Response`, `ReadableStream`, `ReadableStreamReader` |
+| **Script Protocols** | `Node<T>`, `Layout<T>`, `Converter<T,I,O>`, `PathEffect<T>`, `ListenerAction<T>`, `Transition<T>`, `TransitionChild`, `TransitionCondition<T>`, `Interpolator<T>`, `FileFormat`, `TextFileFormat` |
 | **Data Values** | `DataValue`, `DataValueNumber`, `DataValueString`, `DataValueBoolean`, `DataValueColor` |
-| **Events** | `PointerEvent`, `KeyboardEvent`, `TextInput`, `FocusEvent`, `ReportedEvent`, `ViewModelChange`, `NoneEvent`, `GamepadConnected`, `GamepadEvent`, `GamepadDisconnected`, `ListenerContext` |
+| **Events** | `PointerEvent`, `ScrollEvent`, `ScrollPhase`, `KeyboardEvent`, `TextInput`, `FocusEvent`, `ReportedEvent`, `ViewModelChange`, `NoneEvent`, `GamepadConnected`, `GamepadEvent`, `GamepadDisconnected`, `ListenerContext` |
 | **File-format support** | `FormatDocument`, `FormatView`, `FormatSurface`, scopes, tokens, diagnostics, completions, hover, editor theme/scroll/context callbacks |
 | **Testing** | `Tests`, `Tester`, `Expect`, `Expectation` |
 
@@ -250,15 +258,62 @@ The standard-platform resolver walks ancestor directories for bare module paths,
 matching Rive workspace behavior. Host-generated or serialized asset identifiers
 belong to file metadata; they are not source-level module names or LSP symbols.
 
+#### Drawing, input and host support
+
+Call `artboard:drawingPasses()` to get the pass numbers in ascending order.
+`artboard:draw(renderer)` already draws them all. For a separate effect on
+one pass, draw the passes individually and balance each save with a restore.
+
+```lua
+local function drawByPass(artboard: Artboard<nil>, renderer: Renderer)
+    for _, pass in artboard:drawingPasses() do
+        renderer:save()
+        if pass == 1 then renderer:modulateOpacity(0.5) end
+        artboard:drawPass(renderer, pass)
+        renderer:restore()
+    end
+end
+return drawByPass
+```
+
+The runtime checks the pass range of −16 through 15. The checker accepts
+a number and cannot predict final draw or hit order from a serialized file.
+
+| Surface | What to check |
+|---|---|
+| GPU | Test `context:features().depthSlice` before setting `ColorAttachment.depthSlice`. Supply a zero-based whole slice within the selected 3D mip. The released wrapper supports both fields. The public GPU pages omit them. Only the target device can establish support. |
+| Host targets | `Context:gpuTarget()` requires a recording ORE host. Check the target and its frame-scoped view for nil. Reacquire the view each frame. |
+| Scene | `Context:artboard()` returns a borrowed `ArtboardView?`. Use `Context:node()` or `NodeRef:get()` for optional writable nodes. Node bounds return two vectors. `Layout.resize(self, size, displayScale)` receives the presenting artboard’s scale. Existing two-parameter callbacks ignore that extra argument. |
+| Drawing | Use `MeshInstances` with zero-based indices, `additive` blending, `Paint.gradientTransform` and renderer modulation. Keep `Drawable` handles inside the draw visitor. `Drawable:properties()` requires a tools build. The Lua surface omits `Paint.strokePosition` and `Gradient.angular`. |
+| Transitions | `Transition<T>` composites children. `TransitionCondition<T>` evaluates a state-machine condition. A `TransitionChild` belongs to the callback. A borrowed child artboard view can survive until the transition ends or its artboard changes. |
+| Text | A text-enabled runtime supports `Font`, `Text`, run decorations and justified alignment. `drawLines` uses inclusive 1-based lines. Reacquire lines and glyphs after changing text. A missing caret yields optional results. |
+| Properties | `PropertyFont` permits nullable reads. Assign a concrete Font even though nil also passes static checking. Remove listeners with the callback used to register them. Nested ViewModel assignments still undergo ownership and cycle checks at runtime. |
+| Input | Forward `ScrollEvent` through `pointerScroll`. Use `KeyboardEvent:hit()` or `TextInput:hit()` to claim an event and pass true for a translucent hit. Hosted `keyboardEvent` and `textEvent` return booleans. `ReportedEvent.delaySeconds` is available through the legacy `ReportedEventInvocation` alias too. |
+| Images and files | `Image.fromPixels` takes premultiplied RGBA8 bytes and may return nil. `Context:loadImage` accepts encoded bytes. Use `Context:bindableArtboard()` for an own-file binding. A decoded `RiveFile` exposes `artboardNames`, `artboard()` and `bindableArtboard()`. Get data through the returned handle. |
+| ScriptNet | `fetch` and `Context:decodeFile` require a ScriptNet build. Network requests also require explicit host opt-in. Local decoding can work with requests disabled. Read a response as text, bytes or a stream, choosing one route per body. |
+| Editor and backend | `FileFormat` and `TextFileFormat` are Editor protocols. `Output` and `ViewModel.name` remain reference-only. AnimaScript jobs, workers, shared arrays and audio processors are outside the Luau globals. Canary `runtime-v0.1.1055` adds no declarations here. |
+
+Signed-script Chromium probes on **2026-12-26** exercised Web 2.61.0 Canvas
+and WebGL2. Both rendered raw text, handled scroll and transition callbacks,
+rejected a nil Font write and returned no GPU target. WebGL2 exposed `fetch`
+and rejected an empty `decodeFile` buffer. Canvas lacked both entry points.
+No network request was made. The Canvas offscreen color checks **failed**.
+The expected green and half-opacity red appeared white and gray. WebGL2
+produced both expected colors. Check tint effects on each intended renderer.
+
+A focused native CPU test on the same runtime verified that drawing the
+enumerated passes matched the full draw and that passing 16 raised an error.
+GPU slice rendering, other builds, export and Editor rollout remain unverified.
+
 #### EditorContext rollout errata
 
-Rive's public [EditorContext documentation](https://rive.app/docs/scripting/api-reference/file-format/editor-context) currently lists `shader(name)`, `canvas(...)`, `gpuCanvas(...)`, `features()`, and `decodeImage(data)`. Rive Luau LSP 1.2.2 intentionally does not declare those five methods for file-format views because target-Editor or shipped-source verification has not yet established them as callable there. Their presence on runtime `Context` is separate evidence and does not establish Editor availability. Until that verification exists, use only the `EditorContext` members present in `extension/definitions/rive-globals.d.luau`.
+As of 2026-12-26, Rive's public [EditorContext documentation](https://rive.app/docs/scripting/api-reference/file-format/editor-context) lists `shader(name)`, `canvas(...)`, `gpuCanvas(...)`, `features()`, and `decodeImage(data)`. Rive Luau LSP 1.3.0 intentionally does not declare those five methods for file-format views because target-Editor or shipped-source verification has not yet established them as callable there. Their presence on runtime `Context` is separate evidence and does not establish Editor availability. Until that verification exists, use only the `EditorContext` members present in `extension/definitions/rive-globals.d.luau`.
 
-### Standard Library Documentation (`definitions/luau-api-docs.json`)
+### Standard Library Documentation (`extension/definitions/luau-api-docs.json`)
 
-655 symbol entries covering the entire Luau standard library, all rewritten with educational descriptions:
+691 documentation records, including 198 symbol records and their parameter/return records, provide educational descriptions for the bundled Luau libraries:
 
-- **math** — 30 functions + 7 constants (floor, ceil, clamp, lerp, sin, cos, noise, etc.)
+- **math** — 37 functions + 7 constants (floor, ceil, clamp, lerp, sin, cos, noise, etc.)
 - **string** — 17 functions (find, format, gsub, split, sub, etc.)
 - **table** — 17 functions (insert, remove, sort, find, move, freeze, etc.)
 - **bit32** — 15 functions (band, bor, bxor, lshift, rshift, etc.)

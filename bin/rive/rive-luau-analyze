@@ -72,17 +72,29 @@ cleanup() {
 }
 trap cleanup EXIT
 
+# Preserve the advertised wrapper spelling; the checker calls it --base-luaurc.
+ANALYZE_ARGS=()
+for argument in "$@"; do
+    case "${argument}" in
+        --luaurc) ANALYZE_ARGS+=(--base-luaurc) ;;
+        --luaurc=*) ANALYZE_ARGS+=("--base-luaurc=${argument#--luaurc=}") ;;
+        *) ANALYZE_ARGS+=("${argument}") ;;
+    esac
+done
+
 "${LUAU_LSP}" analyze \
     "--definitions=@rive=${RIVE_DEFS}" \
     --flag:LuauSolverV2=true \
     --force-strict-mode \
-    "$@" >"${ANALYZE_OUTPUT}" 2>&1
+    "${ANALYZE_ARGS[@]}" >"${ANALYZE_OUTPUT}" 2>&1
 ANALYZE_STATUS=$?
 
 # The plain formatter currently exits 0 even when it emits diagnostics. Remove
-# the routine definitions-load info line, replay every actionable line, retain
+# only the routine definitions/configuration-load info lines, replay every actionable line, retain
 # genuine process failures, and give diagnostics status 1 for shell/CI callers.
-sed '/^\[INFO\] Loading definitions file: /d' "${ANALYZE_OUTPUT}" >"${ACTIONABLE_OUTPUT}"
+sed -e '/^\[INFO\] Loading definitions file: /d' \
+    -e '/^\[INFO\] Loading Luau configuration from /d' \
+    "${ANALYZE_OUTPUT}" >"${ACTIONABLE_OUTPUT}"
 cat "${ACTIONABLE_OUTPUT}"
 
 if [ "${ANALYZE_STATUS}" -ne 0 ]; then

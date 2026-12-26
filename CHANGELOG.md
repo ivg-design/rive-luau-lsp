@@ -2,6 +2,30 @@
 
 All notable changes to the Rive Luau LSP extension will be documented in this file.
 
+## [1.3.0] - 2026-12-26
+
+### Added
+
+- Target Rive Web 2.61.0, Web source `69a11004b92922795d0a6b77473a451799b42e74`, with untagged C++ runtime `68fb9d79c2644da77e2742a48f54b334f23ac641`. The runtime embeds `rive_0_734_break`. The analyzer stays on LSP 1.69.0 and Luau 0.736.
+- Declare `Artboard:drawingPasses()` and `Artboard:drawPass(renderer, pass)`. Passes run in ascending order. The runtime checks the −16 through 15 range.
+- Add `GPUFeatures.depthSlice` and optional `ColorAttachment.depthSlice` from the released wrappers, plus uniform offset alignment, multisampled texture reads and nullable `GPUTarget`. Rendering to a 3D slice requires device support. The two slice fields are absent from the public pages checked on 2026-12-26.
+- Cover compositing with `Transition<T>`, callback-scoped children, drawable visitors and custom properties, renderer modulation, gradient transforms, additive blending and instanced meshes.
+- Add raw `Text`, `TextLine`, `Glyph` and Font APIs, justified alignment, run decorations, line-range drawing and optional caret results. Use a text-enabled build.
+- Add `NodeRef`, borrowed `ArtboardView`, node names and bounds, scroll events, key and text hit handling and forwarding, image creation and loading, bindable artboards and ViewModel artboard properties.
+- Cover ScriptNet builds with `fetch`, `Response`, streaming readers and `Context:decodeFile`. Requests require separate host permission. In signed Chromium probes, WebGL2 exposed both entry points and Canvas exposed neither. No network request was made.
+
+### Changed
+
+- `ReportedEvent.delaySeconds` now matches the public reference. `ReportedEventInvocation` remains an alias. Pass a concrete Font to a Font property even though the nullable read type also accepts nil writes statically. Both tested renderers rejected nil writes and returned no GPU target.
+- Record the renderer difference from the 2026-12-26 signed Chromium probes. Canvas produced white and gray in two offscreen tint checks where WebGL2 produced the expected green and half-opacity red. Check color modulation on the target host. Focused native CPU tests also confirmed drawing-pass order and rejection of pass 16.
+- Document hosted layout scale and input behavior, Editor-only limitations, property ownership and handle lifetimes. The current target excludes canary-only pointer locking and packed-float capability claims.
+- Add focused declaration fixtures and line-specific rejection checks. Extend the five-target release workflow’s strict fixture list without changing its tag trigger or publish order.
+
+### Fixed
+
+- Forward the documented `--luaurc` wrapper option as `--base-luaurc` and filter routine configuration load messages. Preserve diagnostics and process failures.
+- Refresh the extension lockfile within existing dependency ranges for `brace-expansion` 2.1.8 and `semver` 7.8.6.
+
 ## [1.2.2] - 2026-09-14
 
 ### Changed - Web 2.42.1 / runtime-v0.1.384 compatibility rebaseline
