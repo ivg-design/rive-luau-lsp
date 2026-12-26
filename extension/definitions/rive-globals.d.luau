@@ -1,7 +1,7 @@
 --#METADATA#{"CREATABLE_INSTANCES":[],"SERVICES":[],"TYPE_NAMESPACE_FALLBACKS":{"Data":"__RiveDataViewModel"}}
 
 -- =============================================================================
--- Rive Luau Type Definitions — release 1.3.0 / Web 2.61.0
+-- Rive Luau Type Definitions — release 1.3.1 / Web 2.61.0
 -- Untagged runtime 68fb9d79c2644da77e2742a48f54b334f23ac641. Host capabilities vary.
 -- For use with luau-lsp (https://github.com/JohnnyMorganz/luau-lsp)
 -- Supported Rive source/reference API with documentation and availability limits.
