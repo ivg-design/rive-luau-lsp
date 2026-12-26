@@ -1,6 +1,6 @@
 -- Static acceptance fixture for callable members present in the live Rive
--- scripting reference on 2026-09-01. Gamepad callbacks are reference-
--- confirmed (Coming soon) rather than runtime-triggered by this fixture.
+-- scripting reference, rechecked 2026-12-26. Hardware callbacks are source/
+-- reference-confirmed rather than runtime-triggered by this static fixture.
 
 local function _checkMatrices(a2: Mat2D, b2: Mat2D, a4: Mat4, b4: Mat4)
     local equal2: boolean = a2 == b2
@@ -44,8 +44,7 @@ local function _checkReferenceEvents(
 end
 
 local function _checkRuntimeReported(event: ReportedEventInvocation)
-    -- The live Editor ReportedEvent is empty. Keep the exact runtime-v0.1.344
-    -- invocation payload separate from the current Editor event type.
+    -- Current source/reference agree; the legacy name is a compatible alias.
     print(event.delaySeconds)
 end
 

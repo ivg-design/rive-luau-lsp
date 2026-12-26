@@ -116,6 +116,14 @@ jobs:
             tests/testdata/rive_runtime_new_api_surface.luau \
             tests/testdata/rive_runtime_316_surface.luau \
             tests/testdata/rive_runtime_344_surface.luau \
+            tests/testdata/rive_runtime_rendering_surface.luau \
+            tests/testdata/rive_drawing_pass_surface.luau \
+            tests/testdata/rive_scene_input_surface.luau \
+            tests/testdata/rive_loading_surface.luau \
+            tests/testdata/rive_transition_surface.luau \
+            tests/testdata/rive_text_surface.luau \
+            tests/testdata/rive_scroll_surface.luau \
+            tests/testdata/rive_reported_event_surface.luau \
             tests/testdata/rive_protocol_surface.luau \
             tests/testdata/rive_editor_reference_parity_surface.luau \
             tests/testdata/rive_gpu_shader_surface.luau \

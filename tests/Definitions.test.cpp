@@ -265,6 +265,84 @@ TEST_CASE("rive_definitions_cover_test_protocol_surface")
     checkRiveScriptFixture("tests/testdata/rive_test_protocol_surface.luau");
 }
 
+TEST_CASE("rive_definitions_cover_runtime_drawing_mesh_and_nullable_target")
+{
+    checkRiveScriptFixture("tests/testdata/rive_runtime_rendering_surface.luau");
+}
+
+TEST_CASE("rive_definitions_cover_transition_compositing_protocol")
+{
+    checkRiveScriptFixture("tests/testdata/rive_transition_surface.luau");
+}
+
+TEST_CASE("rive_definitions_cover_raw_text_font_and_nullable_caret")
+{
+    checkRiveScriptFixture("tests/testdata/rive_text_surface.luau");
+}
+
+TEST_CASE("rive_definitions_cover_wheel_and_trackpad_scroll_surface")
+{
+    checkRiveScriptFixture("tests/testdata/rive_scroll_surface.luau");
+}
+
+TEST_CASE("rive_definitions_cover_current_reported_event_payload_and_legacy_alias")
+{
+    checkRiveScriptFixture("tests/testdata/rive_reported_event_surface.luau");
+}
+
+TEST_CASE("rive_definitions_cover_drawing_pass_surface")
+{
+    checkRiveScriptFixture("tests/testdata/rive_drawing_pass_surface.luau");
+}
+
+TEST_CASE("rive_definitions_cover_scene_input_surface")
+{
+    checkRiveScriptFixture("tests/testdata/rive_scene_input_surface.luau");
+}
+
+TEST_CASE("rive_definitions_cover_loading_surface")
+{
+    checkRiveScriptFixture("tests/testdata/rive_loading_surface.luau");
+}
+
+TEST_CASE("rive_definitions_reject_each_unsupported_runtime_use")
+{
+    TestClient client;
+    auto workspace = WorkspaceFolder(&client, "$TEST_WORKSPACE", Uri::file(*Luau::FileUtils::getCurrentWorkingDirectory()), std::nullopt);
+    client.definitionsFiles.emplace("@rive", "./extension/definitions/rive-globals.d.luau");
+    ENABLE_NEW_SOLVER();
+    workspace.setupWithConfiguration(defaultTestClientConfiguration());
+    workspace.frontend.setLuauSolverMode(Luau::SolverMode::New);
+    workspace.isReady = true;
+
+    auto source = readRequiredFile("tests/testdata/rive_runtime_rendering_negative_surface.luau");
+    auto document = newDocument(workspace, "rive_runtime_rendering_negative_surface.luau", source);
+    auto result = workspace.frontend.check(workspace.fileResolver.getModuleName(document));
+
+    size_t line = 0;
+    size_t offset = 0;
+    size_t rejectedLines = 0;
+    while (offset < source.size())
+    {
+        auto end = source.find('\n', offset);
+        auto text = source.substr(offset, end == std::string::npos ? std::string::npos : end - offset);
+        if (text.find("-- REJECT") != std::string::npos)
+        {
+            bool rejected = std::any_of(result.errors.begin(), result.errors.end(), [line](const auto& error)
+            {
+                return error.location.begin.line == line;
+            });
+            CHECK_MESSAGE(rejected, "Unsupported use must be rejected at line " << line + 1 << ": " << text);
+            ++rejectedLines;
+        }
+        if (end == std::string::npos)
+            break;
+        offset = end + 1;
+        ++line;
+    }
+    CHECK(rejectedLines == 43);
+}
+
 TEST_CASE("rive_definitions_reject_removed_gpu_shader_api_names")
 {
     ScopedFastFlag sffNewSolver{FFlag::LuauSolverV2, true};
@@ -309,9 +387,9 @@ TEST_CASE("rive_definitions_reject_retired_stale_unsupported_and_host_only_surfa
         readRequiredFile("tests/testdata/rive_removed_api_surface.luau"));
     auto result = workspace.frontend.check(workspace.fileResolver.getModuleName(document));
     REQUIRE_MESSAGE(
-        result.errors.size() >= 10,
+        result.errors.size() >= 9,
         "Retired drawCanvas/Animation.play, stale aggregate gamepad access, "
-        "the legacy-only ReportedEvent field, Blob.asString, unsupported PropertyList helpers, "
+        "Blob.asString, unsupported PropertyList helpers, "
         "and host-only asset classes must not type-check as Luau globals");
 }
 

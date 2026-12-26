@@ -1,6 +1,6 @@
 --!strict
 -- Negative acceptance fixture for retired, stale, unsupported, and host-only
--- names at the runtime-v0.1.384 target.
+-- names at the Web 2.61.0 target.
 local node: Node<{}> = {}
 local _legacy = node.drawCanvas
 
@@ -10,9 +10,6 @@ animation:play()
 local listener: ListenerContext = nil :: any
 listener:isGamepad()
 listener:asGamepad()
-
-local reported: ReportedEvent = nil :: any
-local _legacyDelay = reported.delaySeconds
 
 local blob: Blob = nil :: any
 local _unsupportedString = blob:asString()
